@@ -1,0 +1,98 @@
+name: Publish camera tools 2026-12-30
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-tools.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publish-shuaij-tools-20261230
+jobs:
+  release:
+    if: github.repository == 'shuaij272/shuaij-transfer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check all nine assets and publish one release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: shuaij272/shuaij-transfer
+        shell: python
+        run: |
+          from pathlib import Path
+          import base64, hashlib, json, os, subprocess
+          repo = os.environ['GH_REPO']
+          tag = 'tools-2026-12-30'
+          title = 'Shuai J | X6 1.5 · Luna Ultra 1.2 · GO Ultra 1.0 · Ace Pro 3 1.0'
+          notes = """### 帥J聊3C ｜ Insta360 無線傳檔工具
+          請依相機和電腦系統選擇一個 ZIP。X6 v1.5、Luna Ultra v1.2、GO Ultra v1.0、Ace Pro 3 v1.0。
+          
+          - Windows 11 x64 請選 Win11-x64，解壓縮後執行 .exe。
+          - macOS 12 以上請選 Mac-Universal，適用 Apple Silicon 與 Intel。
+          - SHA256SUMS.txt 是軟體校驗清單。GitHub 自動產生的 Source code 是下載站的網頁檔。
+          - 請先下載軟體，再讓電腦連上相機的 Wi-Fi。首次使用請先傳一段短片並確認能播放。
+          
+          **非官方測試版**。僅以模擬相機測試，實機功能依相機和韌體而異。Windows 程式沒有發行者簽章，Mac 程式採臨時簽章，未經 Apple 公證。請保留系統防護。刪檔前請另外備份，避免相機連帶刪除配對檔案。
+          
+          Independent beta utilities, tested with simulated cameras. Pick one ZIP for your camera and OS. Windows binaries are unsigned. Mac binaries are ad hoc signed and not notarized by Apple. Back up originals before deleting camera files.
+          
+          [帥J聊3C](https://www.youtube.com/@Shuai_J) · [聯絡帥J](mailto:shuaij272@gmail.com)"""
+          files = {
+              'Ace-Pro-3-WiFi-Mac-Universal-v1.0.zip': ('a1a76d1cacc00368ff7f0eb464d7c018d72ae3e7', '6c091cc92792ac823988ef36f478198cf5e62ea2e6371257999274f4aacc5f29', 7176351),
+              'Ace-Pro-3-WiFi-Win11-x64-v1.0.zip': ('95918191f23ef1a33b8ff2cc9f6b724072e840b3', '9878dfb576376c958f117f8d8c509f7ffa1a907960ca7fd8fc64b90dd2f9ab26', 3498200),
+              'GO-Ultra-WiFi-Mac-Universal-v1.0.zip': ('9617aeb6292c57ab186e24766b801217a708fae4', 'c867cf96bae9453b58ebdff6919674680ef02a4ffde30a049d1520e5fd0f1d40', 6918158),
+              'GO-Ultra-WiFi-Win11-x64-v1.0.zip': ('655fc1205a767d15a8e1010c71dd9a6d04006fd6', '110db0674ed873779b66a81649f81f4fba3500fcaad301aaf4bad1f9d968cde2', 3464779),
+              'Luna-Ultra-WiFi-Mac-Universal-v1.2.zip': ('53e279f837d91cf4f39696c2c551a5b699e17317', '098d9f00cf6795219c061e86b1c6b743d69c08ccd11e702b41ed3783814c2cbd', 6803483),
+              'Luna-Ultra-WiFi-Win11-x64-v1.2.zip': ('71257f381e612f7616e3f4f9f828fbdb0cb89daf', '1cac0054a7871be3f4fe9b62cb131f096cdb7d2bd7af0e714ad5fde038742aa0', 3459107),
+              'SHA256SUMS.txt': ('6144dd2e3aae8a618321de0e7aba330296c3a4b3', 'e40229831d9ef5cfe533d35208b08d45c0627c2031e54c0f6e465c4c5191a2d5', 816),
+              'X6-WiFi-Mac-Universal-v1.5-Public.zip': ('7895fd9d54863d5fc7b2906e1505beb66f831f24', '3048ecd0b5b115663d491a3602a1d991aa1bbbc98c6e1d006efd2d9d46c06d91', 6751869),
+              'X6-WiFi-Win11-x64-v1.5-Public.zip': ('fbd239af2fb97aec09107e168a58d92010e8b6b5', 'cc0145706887d8cf47ae44c30b03d5718673296705577bb4d6f70fd59a41a376', 3390677),
+          }
+          def gh(*args):
+              return subprocess.check_output(['gh', *args])
+          def api(subpath):
+              return json.loads(gh('api', 'repos/' + repo + '/' + subpath))
+          def require(ok, message):
+              if not ok:
+                  raise RuntimeError(message)
+          def existing():
+              return next((r for r in api('releases?per_page=100') if r['tag_name']==tag), None)
+          def verify(r):
+              require(r['name']==title, 'Unexpected release title')
+              have = set()
+              for asset in r['assets']:
+                  f = asset['name']
+                  require(f in files and f not in have, 'Unexpected asset')
+                  oid, sha, size = files[f]
+                  require(asset['size']==size and asset['state']=='uploaded', f+' is incomplete')
+                  digest = asset.get('digest')
+                  if digest:
+                      require(digest=='sha256:'+sha, f+' has changed')
+                  else:
+                      binary = gh('release','download',tag,'-R',repo,'-p',f,'-O','-')
+                      require(hashlib.sha256(binary).hexdigest()==sha, f+' digest mismatch')
+                  have.add(f)
+              return have
+          r = existing()
+          have = verify(r) if r else set()
+          for f, (oid, sha, size) in files.items():
+              if f in have:
+                  continue
+              blob = api('git/blobs/'+oid)
+              raw = base64.b64decode(blob['content'])
+              require(len(raw)==size and hashlib.sha256(raw).hexdigest()==sha, f+' invalid')
+              Path(f).write_bytes(raw)
+              print('Verified',f,flush=True)
+          if r is None:
+              gh('release','create',tag,'--draft','--repo',repo,'--title',title,'--notes',notes)
+              r = existing()
+          require(r and r['name']==title, 'Unexpected release')
+          if r['draft']:
+              for f in files:
+                  if f not in have:
+                      gh('release','upload',tag,'--repo',repo,f)
+              require(verify(api('releases/'+str(r['id'])))==set(files), 'Missing assets')
+              gh('release','edit',tag,'--repo',repo,'--draft=false')
+          live = api('releases/tags/'+tag)
+          require(not live['draft'] and verify(live)==set(files), 'Release not verified')
+          print(live['html_url'])
