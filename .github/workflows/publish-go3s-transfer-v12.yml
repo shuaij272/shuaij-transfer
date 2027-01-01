@@ -1,0 +1,122 @@
+name: Publish GO 3S Transfer v1.2 Beta
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-go3s-transfer-v12.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publish-shuaij-go3s-transfer-v12
+jobs:
+  release:
+    if: github.repository == 'shuaij272/shuaij-transfer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify and publish GO 3S transfer-only assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: shuaij272/shuaij-transfer
+        shell: python
+        run: |
+          from pathlib import Path
+          import base64, hashlib, json, os, subprocess
+          repo = os.environ['GH_REPO']
+          tag = 'go3s-transfer-v1.2-beta'
+          title = 'Shuai J | GO 3S WiFi Transfer v1.2 Beta'
+          notes = """### 帥J聊3C ｜ Insta360 GO 3S 無線傳檔與備份 v1.2 Beta
+          **純傳檔版（不包含 Webcam、OBS 即時串流或搖桿控制）**
+          - Windows 11 x64：選 Win11-x64 ZIP，完整解壓縮後執行。
+          - macOS 12+：選 Mac-Universal ZIP，支援 Apple Silicon 與 Intel。
+          - 保留 Wi-Fi 傳檔、照片／影片縮圖、USB 唯讀匯入、一鍵增量備份、SHA-256 核對與確認後清理備份。
+          - SHA256SUMS.txt 收錄本次及先前下載站列出的軟體校驗碼。
+          - 先試傳測試素材，確認原檔及另外的備份可用。清理功能尚未在各韌體實機驗證。
+          
+          **非官方 Beta**。已有使用者回報前版傳檔可用，本版通過模擬通訊及備份測試，仍須實機驗證。Windows 無商業發行簽章，Mac 為臨時簽章且未經 Apple 公證。保留系統安全防護。
+          
+          Transfer-only beta; no webcam. Includes incremental backups, content verification and confirmed cleanup. Tested with simulated cameras; firmware compatibility is not guaranteed.
+          
+          [帥J下載站](https://shuaij272.github.io/shuaij-transfer/) · [帥J聊3C](https://www.youtube.com/@Shuai_J)"""
+          files = {
+              'GO3S-WiFi-Transfer-Win11-x64-v1.2-Beta.zip': ('d009bb89140341e29d602f7b96c053ca0ad3b495', '962faba4470457ad9af057836dc22af9d3ac6f4c1b6a26fe3ce2c8250ed44202', 3521064),
+              'GO3S-WiFi-Transfer-Mac-Universal-v1.2-Beta.zip': ('4b29d5524374955dfaadf04bb8f954db4aa7fd6f', '422f06a6e467cf09a148c7074b76b1c512ba643aabbfc1cc544921f370ffbd04', 6925639),
+              'SHA256SUMS.txt': ('224469ab9b42b2673a0abed415c240b7f87fb370', '8dee352e9220465f62825f639e51e3919e424b2c1e293f81c2606e301bae22b0', 1038),
+          }
+          def gh(*args):
+              return subprocess.check_output(['gh', *args])
+          def api(subpath):
+              return json.loads(gh('api', 'repos/' + repo + '/' + subpath))
+          def require(ok, message):
+              if not ok:
+                  raise RuntimeError(message)
+          import time, urllib.request, urllib.error
+          def send(url, method, data, mime='application/json'):
+              request = urllib.request.Request(url, data=data, method=method, headers={
+                  'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                  'Content-Type': mime, 'Accept': 'application/vnd.github+json',
+                  'User-Agent':'ShuaiJ-release'})
+              try:
+                  with urllib.request.urlopen(request, timeout=90) as res:
+                      return json.load(res)
+              except urllib.error.HTTPError as ex:
+                  print('GitHub status', ex.code, ex.read().decode()[:350])
+                  raise
+          def existing():
+              releases = api('releases?per_page=50')
+              candidates = [item for item in releases if item['tag_name']==tag or (item['draft'] and item['name']==title)]
+              print('Matching releases',[(item['id'],item['draft'],item['tag_name']) for item in candidates],flush=True)
+              require(len(candidates)<=1,'Multiple possible releases')
+              if candidates:
+                  return api('releases/'+str(candidates[0]['id']))
+              require(not any(r['draft'] for r in releases), 'Unrecognized draft, no changes')
+              return None
+          def verify(r):
+              require(r['name']==title, 'Unexpected release title')
+              have = set()
+              for asset in r['assets']:
+                  f = asset['name']
+                  require(f in files and f not in have, 'Unexpected asset')
+                  oid, sha, size = files[f]
+                  require(asset['size']==size and asset['state']=='uploaded', f+' is incomplete')
+                  digest = asset.get('digest')
+                  if digest:
+                      require(digest=='sha256:'+sha, f+' has changed')
+                  else:
+                      binary = gh('release','download',tag,'-R',repo,'-p',f,'-O','-')
+                      require(hashlib.sha256(binary).hexdigest()==sha, f+' digest mismatch')
+                  have.add(f)
+              return have
+          r = existing()
+          have = verify(r) if r else set()
+          for f, (oid, sha, size) in files.items():
+              if f in have:
+                  continue
+              blob = api('git/blobs/'+oid)
+              raw = base64.b64decode(blob['content'])
+              require(len(raw)==size and hashlib.sha256(raw).hexdigest()==sha, f+' invalid')
+              Path(f).write_bytes(raw)
+              print('Verified',f,flush=True)
+          endpoint = 'https://api.github.com/repos/'+repo+'/releases'
+          if r is None:
+              payload=dict(tag_name=tag,target_commitish='main',draft=True,prerelease=True,name=title,body=notes)
+              r=send(endpoint,'POST',json.dumps(payload).encode())
+          require(r and r['name']==title, 'Unexpected release')
+          rid=str(r['id'])
+          if r['draft']:
+              for f in files:
+                  if f in have:
+                      continue
+                  url = 'https://uploads.github.com/repos/'+repo+'/releases/'+rid+'/assets?name='+f
+                  asset = send(url, 'POST', Path(f).read_bytes(), 'application/octet-stream')
+                  require(asset['name']==f and asset['size']==files[f][2], f+' upload failed')
+                  print('Uploaded', f, flush=True)
+              for attempt in range(6):
+                  draft = api('releases/'+rid)
+                  if verify(draft)==set(files):
+                      break
+                  time.sleep(3)
+              require(verify(draft)==set(files), 'Missing assets')
+              send(endpoint+'/'+rid,'PATCH',json.dumps(dict(draft=False,tag_name=tag)).encode())
+          live = api('releases/'+rid)
+          require(live['tag_name']==tag and not live['draft'] and verify(live)==set(files), 'Release not verified')
+          print(live['html_url'])
