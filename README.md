@@ -10,8 +10,11 @@
 | Luna Ultra | v1.2 | [Windows 下載 · 3.5 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/tools-2026-12-30/Luna-Ultra-WiFi-Win11-x64-v1.2.zip) | [Mac 下載 · 6.8 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/tools-2026-12-30/Luna-Ultra-WiFi-Mac-Universal-v1.2.zip) |
 | GO Ultra | v1.0 | [Windows 下載 · 3.5 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/tools-2026-12-30/GO-Ultra-WiFi-Win11-x64-v1.0.zip) | [Mac 下載 · 6.9 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/tools-2026-12-30/GO-Ultra-WiFi-Mac-Universal-v1.0.zip) |
 | Ace Pro 3 | v1.0 | [Windows 下載 · 3.5 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/tools-2026-12-30/Ace-Pro-3-WiFi-Win11-x64-v1.0.zip) | [Mac 下載 · 7.2 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/tools-2026-12-30/Ace-Pro-3-WiFi-Mac-Universal-v1.0.zip) |
+| GO 3S（純傳檔與備份，不含 Webcam） | v1.2 Beta | [Windows 下載 · 3.5 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/go3s-transfer-v1.2-beta/GO3S-WiFi-Transfer-Win11-x64-v1.2-Beta.zip) | [Mac 下載 · 6.9 MB](https://github.com/shuaij272/shuaij-transfer/releases/download/go3s-transfer-v1.2-beta/GO3S-WiFi-Transfer-Mac-Universal-v1.2-Beta.zip) |
 
-[下載 SHA-256 校驗清單](https://github.com/shuaij272/shuaij-transfer/releases/download/tools-2026-12-30/SHA256SUMS.txt)　·　[查看版本說明與附件](https://github.com/shuaij272/shuaij-transfer/releases/tag/tools-2026-12-30)
+[下載 SHA-256 校驗清單](https://github.com/shuaij272/shuaij-transfer/releases/download/go3s-transfer-v1.2-beta/SHA256SUMS.txt)　·　[查看其他機型版本說明與附件](https://github.com/shuaij272/shuaij-transfer/releases/tag/tools-2026-12-30)
+
+[GO 3S v1.2 Beta 版本說明](https://github.com/shuaij272/shuaij-transfer/releases/tag/go3s-transfer-v1.2-beta)：純傳檔與備份版，保留增量備份、SHA-256 完整核對以及另行確認後的清理；不包含攝影機功能。已通過模擬測試，仍需實機驗證。
 
 Windows 請先完整解壓縮再執行 `.exe`，Mac 請將 `.app` 移到「應用程式」。第一次使用時，先試傳一小段影片，確認可以播放並另外備份，再考慮刪除相機原檔。
 
